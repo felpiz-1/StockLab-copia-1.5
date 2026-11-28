@@ -1,4 +1,3 @@
-/* StockLab v1.4 - cenário fictício para continuidade de projeto. */
 (() => {
   "use strict";
   const KEY = "stocklab.demo.v14";
@@ -119,11 +118,13 @@
   } catch {
     data = initialData();
   }
-  const persist = () => {
+  const persist = (nextData = data) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(KEY, JSON.stringify(nextData));
+      return true;
     } catch {
       notify("O navegador não conseguiu salvar os dados localmente.");
+      return false;
     }
   };
   let currentTab = "inicio";
@@ -324,7 +325,12 @@
       quantity = Number($("move-quantity").value),
       note = $("move-note").value.trim(),
       p = data.products.find((x) => x.id === id);
-    if (!p || !Number.isInteger(quantity) || quantity < 1) {
+    if (
+      !p ||
+      (type !== "entrada" && type !== "saida") ||
+      !Number.isInteger(quantity) ||
+      quantity < 1
+    ) {
       notify("Verifique os dados da movimentação.");
       return;
     }
@@ -332,16 +338,24 @@
       notify("A quantidade solicitada supera o estoque disponível.");
       return;
     }
-    if (type === "entrada") p.stock += quantity;
-    data.movements.push({
+    const stock = type === "saida" ? p.stock - quantity : p.stock + quantity;
+    const movement = {
       id: Math.max(0, ...data.movements.map((m) => m.id)) + 1,
       product: p.name,
       type,
       quantity,
       note,
       date: new Date().toISOString(),
-    });
-    persist();
+    };
+    const nextData = {
+      ...data,
+      products: data.products.map((product) =>
+        product.id === id ? { ...product, stock } : product,
+      ),
+      movements: [...data.movements, movement],
+    };
+    if (!persist(nextData)) return;
+    data = nextData;
     render();
     $("movement-dialog").close();
     notify("Movimentação registrada com sucesso.");
