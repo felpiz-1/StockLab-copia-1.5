@@ -154,6 +154,11 @@
         "Catálogo de produtos",
         "Cadastre e mantenha as informações dos itens comercializados.",
       ],
+      alertas: [
+        "Alertas",
+        "Alertas de estoque",
+        "Identifique os produtos que precisam de reposição.",
+      ],
       movimentacoes: [
         "Movimentações",
         "Entradas e saídas",
@@ -171,12 +176,13 @@
     $("page-description").textContent = desc;
     render();
   }
+  const LOW_STOCK_LIMIT = 5;
   const status = (p) =>
     p.inactive
       ? ["Inativo", "zero"]
       : p.stock === 0
         ? ["Sem estoque", "zero"]
-        : p.stock < 5
+        : p.stock < LOW_STOCK_LIMIT
           ? ["Estoque baixo", "low"]
           : ["Disponível", "good"];
   function render() {
@@ -187,12 +193,9 @@
     $("metric-value").textContent = money(
       data.products.reduce((sum, p) => sum + p.price, 0),
     );
-    $("metric-alerts").textContent = number(
-      data.products.filter((p) => p.stock < 5).length,
-    );
-    const low = data.products
-      .filter((p) => p.stock < 5)
-      .sort((a, b) => a.stock - b.stock);
+    const low = stockAlerts();
+    $("metric-alerts").textContent = number(low.length);
+    renderAlerts(low);
     $("low-stock-list").innerHTML = low.length
       ? low
           .map(
@@ -212,6 +215,23 @@
       : '<div class="empty">Ainda não há movimentações registradas.</div>';
     renderProducts();
     renderMovements();
+  }
+  function stockAlerts() {
+    return data.products
+      .filter((p) => !p.inactive && p.stock < LOW_STOCK_LIMIT)
+      .sort((a, b) => a.stock - b.stock);
+  }
+  function renderAlerts(products) {
+    const filter = $("alert-filter").value;
+    const alerts = products.filter((p) => !filter || status(p)[1] === filter);
+    $("alert-summary").textContent =
+      `Exibindo ${alerts.length} de ${products.length} produto(s) em alerta`;
+    $("alert-table").innerHTML = alerts.length
+      ? alerts.map((p) => {
+          const [label, badgeClass] = status(p);
+          return `<tr><td><strong>${escape(p.name)}</strong><small>${escape(p.sku)}</small></td><td>${escape(p.category)}</td><td>${number(p.stock)}</td><td><span class="state-badge ${badgeClass}">${label}</span></td></tr>`;
+        }).join("")
+      : '<tr><td colspan="4">Nenhum produto em alerta para esta situação.</td></tr>';
   }
   function filtered() {
     const query = $("search-input").value.trim();
@@ -470,6 +490,7 @@
     if (edit) openProduct(Number(edit.dataset.edit));
     if (toggle) toggleProductActive(Number(toggle.dataset.toggleActive));
   });
+  $("alert-filter").addEventListener("change", () => renderAlerts(stockAlerts()));
   $("search-input").addEventListener("input", renderProducts);
   $("category-filter").addEventListener("change", renderProducts);
   $("move-btn").addEventListener("click", openMovement);
@@ -485,6 +506,7 @@
       persist();
       $("search-input").value = "";
       $("category-filter").value = "";
+      $("alert-filter").value = "";
       render();
       notify("Dados da demonstração restaurados.");
     }

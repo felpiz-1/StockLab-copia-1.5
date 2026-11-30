@@ -26,6 +26,9 @@
           <button class="nav-link" data-tab="movimentacoes">
             <span>⇅</span> Movimentações
           </button>
+          <button class="nav-link" data-tab="alertas">
+            <span aria-hidden="true">!</span> Alertas
+          </button>
           <button class="nav-link" data-tab="sobre">
             <span>ⓘ</span> Sobre o sistema
           </button>
@@ -110,7 +113,7 @@
                     <h2>Estoque em atenção</h2>
                     <p>Produtos que podem exigir reposição.</p>
                   </div>
-                  <span class="tag blue">Acompanhamento</span>
+                  <button class="text-button" data-open-tab="alertas">Ver alertas →</button>
                 </div>
                 <div id="low-stock-list" class="low-list"></div>
               </div>
@@ -172,6 +175,32 @@
               <div class="table-footer">
                 <span id="table-summary"></span
                 ><span>StockLab • catálogo local</span>
+              </div>
+            </div>
+          </section>
+          <section class="tab-content hidden" id="tab-alertas">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Produtos em alerta</h2>
+                  <p>Produtos ativos com menos de 5 unidades, do menor saldo para o maior.</p>
+                </div>
+              </div>
+              <div class="filters">
+                <select id="alert-filter" aria-label="Filtrar alertas por situação">
+                  <option value="">Todas as situações</option>
+                  <option value="zero">Sem estoque</option>
+                  <option value="low">Estoque baixo</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="Produtos em alerta">
+                  <thead><tr><th>Produto</th><th>Categoria</th><th>Em estoque</th><th>Situação</th></tr></thead>
+                  <tbody id="alert-table"></tbody>
+                </table>
+              </div>
+              <div class="table-footer">
+                <span id="alert-summary" role="status"></span>
               </div>
             </div>
           </section>
