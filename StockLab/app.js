@@ -1,3 +1,4 @@
+/* StockLab v1.4 - cenário fictício para continuidade de projeto. */
 (() => {
   "use strict";
   const KEY = "stocklab.demo.v14";
@@ -171,11 +172,13 @@
     render();
   }
   const status = (p) =>
-    p.stock === 0
-      ? ["Sem estoque", "zero"]
-      : p.stock < 5
-        ? ["Estoque baixo", "low"]
-        : ["Disponível", "good"];
+    p.inactive
+      ? ["Inativo", "zero"]
+      : p.stock === 0
+        ? ["Sem estoque", "zero"]
+        : p.stock < 5
+          ? ["Estoque baixo", "low"]
+          : ["Disponível", "good"];
   function render() {
     $("metric-products").textContent = number(data.products.length);
     $("metric-units").textContent = number(
@@ -227,7 +230,10 @@
       ? products
           .map((p) => {
             const [s, c] = status(p);
-            return `<tr><td><strong>${escape(p.name)}</strong><small>${escape(p.sku)}</small></td><td>${escape(p.category)}</td><td>${money(p.price)}</td><td>${number(p.stock)}</td><td><span class="state-badge ${c}">${s}</span></td><td><div class="table-actions"><button type="button" data-edit="${p.id}">Editar</button><button type="button" class="danger" data-remove="${p.id}">Excluir</button></div></td></tr>`;
+            const actions = p.inactive
+              ? `<div class="table-actions"><button type="button" data-toggle-active="${p.id}">Reativar</button></div>`
+              : `<div class="table-actions"><button type="button" data-edit="${p.id}">Editar</button><button type="button" class="danger" data-toggle-active="${p.id}">Inativar</button></div>`;
+            return `<tr><td><strong>${escape(p.name)}</strong><small>${escape(p.sku)}</small></td><td>${escape(p.category)}</td><td>${money(p.price)}</td><td>${number(p.stock)}</td><td><span class="state-badge ${c}">${s}</span></td><td>${actions}</td></tr>`;
           })
           .join("")
       : '<tr><td colspan="6" style="text-align:center;padding:35px">Nenhum produto encontrado.</td></tr>';
@@ -243,9 +249,53 @@
           .join("")
       : '<tr><td colspan="5">Nenhuma movimentação registrada.</td></tr>';
   }
+  const confirmation = document.createElement("dialog");
+  confirmation.className = "dialog";
+  confirmation.setAttribute("aria-labelledby", "confirmation-title");
+  confirmation.setAttribute("aria-describedby", "confirmation-description");
+  confirmation.innerHTML = `
+    <form method="dialog" class="dialog-inner">
+      <div class="dialog-top"><h2 id="confirmation-title"></h2></div>
+      <p id="confirmation-description"></p>
+      <div class="item-row">
+        <div><div class="item-name"></div><div class="item-sub"></div></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="button ghost" value="cancel" autofocus>Cancelar</button>
+        <button class="button primary" value="confirm"></button>
+      </div>
+    </form>`;
+  document.body.append(confirmation);
+
+  function confirmProductAction(product, title, description, button, onConfirm) {
+    $("confirmation-title").textContent = title;
+    $("confirmation-description").textContent = description;
+    confirmation.querySelector(".item-name").textContent = product.name;
+    confirmation.querySelector(".item-sub").textContent = `Código: ${product.sku}`;
+    confirmation.querySelector('[value="confirm"]').textContent = button;
+    confirmation.returnValue = "";
+    confirmation.addEventListener("close", () => {
+      if (confirmation.returnValue === "confirm") onConfirm();
+    }, { once: true });
+    confirmation.showModal();
+  }
+
+  function updateProduct(id, changes) {
+    if (!data.products.some((p) => p.id === id)) return false;
+    const nextData = {
+      ...data,
+      products: data.products.map((p) => p.id === id ? { ...p, ...changes } : p),
+    };
+    if (!persist(nextData)) return false;
+    data = nextData;
+    render();
+    return true;
+  }
+
   function openProduct(id) {
-    $("product-form").reset();
     const p = data.products.find((x) => x.id === id);
+    if (id && (!p || p.inactive)) return;
+    $("product-form").reset();
     $("product-dialog-title").textContent = p
       ? "Editar produto"
       : "Novo produto";
@@ -276,41 +326,56 @@
       return;
     }
     if (id) {
-      const p = data.products.find((x) => x.id === id);
-      if (p) {
-        p.name = name;
-        p.sku = sku;
-        p.category = category;
-        p.stock = stock;
-      }
-    } else {
-      data.products.push({
-        id: Math.max(0, ...data.products.map((p) => p.id)) + 1,
-        name,
-        sku,
-        category,
-        price,
-        stock,
-      });
+      const product = data.products.find((p) => p.id === id);
+      if (!product || product.inactive) return;
+      confirmProductAction(
+        product,
+        "Salvar alterações?",
+        "Confirme as alterações feitas neste produto.",
+        "Salvar alterações",
+        () => {
+          if (!updateProduct(id, { name, sku, category, price, stock })) return;
+          $("product-dialog").close();
+          notify("Produto atualizado.");
+        },
+      );
+      return;
     }
+    data.products.push({
+      id: Math.max(0, ...data.products.map((p) => p.id)) + 1,
+      name,
+      sku,
+      category,
+      price,
+      stock,
+    });
     persist();
     render();
     $("product-dialog").close();
-    notify(id ? "Produto atualizado." : "Produto cadastrado.");
+    notify("Produto cadastrado.");
   }
-  function removeProduct(id) {
-    data.products = data.products.filter((p) => p.id !== id);
-    persist();
-    render();
-    notify("Produto excluído.");
+  function toggleProductActive(id) {
+    const product = data.products.find((p) => p.id === id);
+    if (!product) return;
+    const inactive = !product.inactive;
+    const action = inactive ? "Inativar produto" : "Reativar produto";
+    const description = inactive
+      ? "O produto continuará no catálogo e sairá da lista de novas movimentações."
+      : "O produto voltará a ficar disponível para edição e novas movimentações.";
+    confirmProductAction(product, `${action}?`, description, action, () => {
+      if (updateProduct(id, { inactive })) {
+        notify(inactive ? "Produto inativado." : "Produto reativado.");
+      }
+    });
   }
   function openMovement() {
-    if (!data.products.length) {
-      notify("Cadastre um produto antes de movimentar.");
+    const products = data.products.filter((p) => !p.inactive);
+    if (!products.length) {
+      notify("Cadastre um produto ativo antes de movimentar.");
       return;
     }
     $("movement-form").reset();
-    $("move-product").innerHTML = data.products
+    $("move-product").innerHTML = products
       .map(
         (p) =>
           `<option value="${p.id}">${escape(p.name)} · ${escape(p.sku)}</option>`,
@@ -327,6 +392,7 @@
       p = data.products.find((x) => x.id === id);
     if (
       !p ||
+      p.inactive ||
       (type !== "entrada" && type !== "saida") ||
       !Number.isInteger(quantity) ||
       quantity < 1
@@ -400,9 +466,9 @@
   $("product-form").addEventListener("submit", saveProduct);
   $("product-table").addEventListener("click", (e) => {
     const edit = e.target.closest("[data-edit]"),
-      remove = e.target.closest("[data-remove]");
+      toggle = e.target.closest("[data-toggle-active]");
     if (edit) openProduct(Number(edit.dataset.edit));
-    if (remove) removeProduct(Number(remove.dataset.remove));
+    if (toggle) toggleProductActive(Number(toggle.dataset.toggleActive));
   });
   $("search-input").addEventListener("input", renderProducts);
   $("category-filter").addEventListener("change", renderProducts);
