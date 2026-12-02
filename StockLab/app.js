@@ -194,7 +194,10 @@
       data.products.reduce((sum, p) => sum + p.price, 0),
     );
     const low = stockAlerts();
+    const zeroCount = low.filter((p) => p.stock === 0).length;
     $("metric-alerts").textContent = number(low.length);
+    $("metric-stock-low").textContent = number(low.length - zeroCount);
+    $("metric-stock-zero").textContent = number(zeroCount);
     renderAlerts(low);
     $("low-stock-list").innerHTML = low.length
       ? low
@@ -236,9 +239,11 @@
   function filtered() {
     const query = $("search-input").value.trim();
     const cat = $("category-filter").value;
+    const stockFilter = $("product-stock-filter").value;
     return data.products.filter(
       (p) =>
         (!cat || p.category === cat) &&
+        (!stockFilter || (!p.inactive && status(p)[1] === stockFilter)) &&
         (!query || p.name.includes(query) || p.sku.includes(query)),
     );
   }
@@ -493,6 +498,7 @@
   $("alert-filter").addEventListener("change", () => renderAlerts(stockAlerts()));
   $("search-input").addEventListener("input", renderProducts);
   $("category-filter").addEventListener("change", renderProducts);
+  $("product-stock-filter").addEventListener("change", renderProducts);
   $("move-btn").addEventListener("click", openMovement);
   $("movement-form").addEventListener("submit", saveMovement);
   $("export-btn").addEventListener("click", exportCsv);
@@ -506,6 +512,7 @@
       persist();
       $("search-input").value = "";
       $("category-filter").value = "";
+      $("product-stock-filter").value = "";
       $("alert-filter").value = "";
       render();
       notify("Dados da demonstração restaurados.");
