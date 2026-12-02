@@ -72,6 +72,8 @@
           <button class="nav-link" data-tab="alertas">
             <span aria-hidden="true">!</span> Alertas
           </button>
+          <button class="nav-link hidden" id="accounts-nav" data-tab="contas"><span aria-hidden="true">▣</span> Gestão de contas</button>
+          <button class="nav-link" data-tab="minha-conta"><span aria-hidden="true">●</span> Minha conta</button>
           <button class="nav-link" data-tab="sobre">
             <span>ⓘ</span> Sobre o sistema
           </button>
@@ -104,7 +106,7 @@
                 movimentações.
               </p>
             </div>
-            <div class="hero-actions">
+            <div class="hero-actions" id="stock-actions">
               <button
                 class="button ghost"
                 id="reset-btn"
@@ -279,6 +281,70 @@
                   <tbody id="movement-table"></tbody>
                 </table>
               </div>
+            </div>
+          </section>
+          <section class="tab-content hidden" id="tab-contas">
+            <p class="account-banner">Ambiente de demonstração · Contas e senhas fictícias ficam neste navegador.</p>
+            <div class="accounts-layout">
+              <div>
+                <div class="account-metrics">
+                  <div class="stat-card">Contas cadastradas <strong id="accounts-total"></strong></div>
+                  <div class="stat-card">Contas ativas <strong id="accounts-active"></strong></div>
+                  <div class="stat-card">Funcionários <strong id="accounts-employees"></strong></div>
+                </div>
+                <div class="panel account-panel">
+                  <h2>Contas da equipe</h2>
+                  <label class="account-search">Buscar por nome ou e-mail <input id="account-search" type="search" /></label>
+                  <div class="table-wrap">
+                    <table aria-label="Contas da equipe">
+                      <thead><tr><th>Nome e e-mail</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead>
+                      <tbody id="accounts-table"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+              <form id="account-create" class="panel account-panel">
+                <h2>Nova conta</h2>
+                <div class="form-grid account-fields">
+                  <label>Nome completo<input id="account-name" required maxlength="80" /></label>
+                  <label>E-mail<input id="account-email" type="email" required maxlength="160" /></label>
+                  <label>Perfil de acesso<select id="account-role"><option>Funcionário</option><option>Gerente</option></select></label>
+                </div>
+                <p id="account-create-message" role="status"></p>
+                <button class="button primary" type="submit">Criar conta e gerar senha</button>
+              </form>
+            </div>
+            <div id="temporary-password-panel" class="account-banner hidden" role="status">
+              <p>Senha temporária de <strong id="temporary-account"></strong></p>
+              <output id="temporary-password"></output>
+            </div>
+          </section>
+          <section class="tab-content hidden" id="tab-minha-conta">
+            <p class="account-banner">Ambiente de demonstração · Contas e senhas fictícias ficam neste navegador.</p>
+            <div class="my-account-layout">
+              <div class="panel account-panel">
+                <h2>Dados da conta</h2>
+                <p><strong id="my-account-name"></strong></p>
+                <dl>
+                  <dt>E-mail</dt><dd id="my-account-email"></dd>
+                  <dt>Perfil de acesso</dt><dd id="my-account-role"></dd>
+                  <dt>Situação da conta</dt><dd><span class="state-badge good">Ativa</span></dd>
+                </dl>
+              </div>
+              <form id="account-password-form" class="panel account-panel">
+                <h2>Trocar senha</h2>
+                <p>Você pode alterar sua própria senha a qualquer momento.</p>
+                <div class="form-grid account-fields">
+                  <label>Senha atual<input id="account-current-password" type="password" autocomplete="current-password" required /></label>
+                  <label>Nova senha<input id="account-new-password" type="password" autocomplete="new-password" required /></label>
+                  <label>Confirmar nova senha<input id="account-confirm-password" type="password" autocomplete="new-password" required /></label>
+                </div>
+                <p id="account-password-message" role="status"></p>
+                <div class="dialog-actions">
+                  <button class="button ghost" type="reset">Cancelar</button>
+                  <button class="button primary" type="submit">Salvar nova senha</button>
+                </div>
+              </form>
             </div>
           </section>
           <section class="tab-content hidden" id="tab-sobre">

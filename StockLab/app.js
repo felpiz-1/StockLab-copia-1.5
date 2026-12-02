@@ -128,13 +128,37 @@
       return false;
     }
   };
-  const demoAccounts = [
-    { username: "gerente@stocklab.test", password: "demo123", role: "Gerente", active: true },
-    { username: "funcionario@stocklab.test", password: "demo123", role: "Funcionário", active: true },
-    { username: "inativo@stocklab.test", password: "demo123", role: "Funcionário", active: false },
+  const initialAccounts = [
+    { name: "Ana Souza", username: "gerente@stocklab.test", password: "demo123", role: "Gerente", active: true },
+    { name: "Marina Costa", username: "funcionario@stocklab.test", password: "demo123", role: "Funcionário", active: true },
+    { name: "Bruno Alves", username: "inativo@stocklab.test", password: "demo123", role: "Funcionário", active: false },
   ];
   const DEMO_SESSION_KEY = "stocklab.demo.login";
+  const DEMO_ACCOUNTS_KEY = "stocklab.demo.accounts";
+  let demoAccounts = readAccounts();
   let session = null;
+
+  function readAccounts() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DEMO_ACCOUNTS_KEY));
+      if (Array.isArray(saved)) return saved;
+    } catch {
+      // Use as contas iniciais quando o armazenamento estiver indisponível.
+    }
+    return initialAccounts;
+  }
+
+  function saveAccounts(accounts) {
+    try {
+      localStorage.setItem(DEMO_ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch {
+      notify("O navegador não conseguiu salvar as contas.");
+      return false;
+    }
+    demoAccounts = accounts;
+    session = demoAccounts.find((account) => account.username === session.username);
+    return true;
+  }
 
   function rememberSession(username) {
     try {
@@ -190,7 +214,8 @@
     $("login-form").reset();
     $("login-screen").classList.add("hidden");
     $("stocklab-app").classList.remove("hidden");
-    $("session-profile").textContent = account.role;
+    $("session-profile").textContent = `${account.name} · ${account.role}`;
+    $("accounts-nav").classList.toggle("hidden", !canManageProducts());
     $("reset-btn").classList.toggle("hidden", !canManageProducts());
     tab("inicio");
     $("page-title").focus();
@@ -199,6 +224,11 @@
   function logout() {
     session = null;
     rememberSession(null);
+    $("account-create").reset();
+    $("account-password-form").reset();
+    $("account-create-message").textContent = "";
+    $("account-search").value = "";
+    clearTemporaryPassword();
     $("session-profile").textContent = "";
     $("stocklab-app").classList.add("hidden");
     $("login-screen").classList.remove("hidden");
@@ -215,6 +245,9 @@
     notificationTimer = setTimeout(() => el.classList.remove("visible"), 3500);
   }
   function tab(name) {
+    if (!session || (name === "contas" && !canManageProducts())) return;
+    clearTemporaryPassword();
+    $("stock-actions").classList.toggle("hidden", name === "contas" || name === "minha-conta");
     currentTab = name;
     for (const b of document.querySelectorAll(".nav-link"))
       b.classList.toggle("active", b.dataset.tab === name);
@@ -241,6 +274,8 @@
         "Entradas e saídas",
         "Consulte o histórico de movimentações e registre novas operações.",
       ],
+      contas: ["Gestão de contas", "Gestão de contas", "Crie contas, gerencie acessos e acompanhe os perfis da equipe."],
+      "minha-conta": ["Minha conta", "Minha conta", "Consulte os dados de acesso e troque sua senha."],
       sobre: [
         "Sobre o sistema",
         "Conheça o StockLab",
@@ -252,7 +287,115 @@
     $("page-title").textContent = title;
     $("page-description").textContent = desc;
     render();
+    if (name === "contas") renderAccounts();
+    if (name === "minha-conta") renderMyAccount();
   }
+
+  function renderAccounts() {
+    if (!canManageProducts()) return;
+    const query = $("account-search").value.trim().toLowerCase();
+    $("accounts-total").textContent = demoAccounts.length;
+    $("accounts-active").textContent = demoAccounts.filter((account) => account.active).length;
+    $("accounts-employees").textContent = demoAccounts.filter((account) => account.role === "Funcionário").length;
+    const results = demoAccounts.filter((account) =>
+      account.name.toLowerCase().includes(query) || account.username.includes(query),
+    );
+    $("accounts-table").innerHTML = results.map((account) => {
+      let actions = "Acesso inativo";
+      if (account.username === session.username) {
+        actions = "Minha conta";
+      } else if (account.active) {
+        actions = `<div class="table-actions"><button type="button" data-account-action="reset" data-account-email="${escape(account.username)}">Redefinir senha</button><button type="button" class="danger" data-account-action="deactivate" data-account-email="${escape(account.username)}">Inativar conta</button></div>`;
+      }
+      return `<tr><td><strong>${escape(account.name)}</strong><small>${escape(account.username)}</small></td><td>${escape(account.role)}</td><td><span class="state-badge ${account.active ? "good" : "zero"}">${account.active ? "Ativa" : "Inativa"}</span></td><td>${actions}</td></tr>`;
+    }).join("") || '<tr><td colspan="4">Nenhuma conta encontrada.</td></tr>';
+  }
+
+  function renderMyAccount() {
+    $("my-account-name").textContent = session.name;
+    $("my-account-email").textContent = session.username;
+    $("my-account-role").textContent = session.role;
+  }
+
+  function temporaryPassword() {
+    const random = crypto.getRandomValues(new Uint32Array(2));
+    return `SL-${random[0].toString(36)}-${random[1].toString(36)}`;
+  }
+
+  function clearTemporaryPassword() {
+    $("temporary-account").textContent = "";
+    $("temporary-password").textContent = "";
+    $("temporary-password-panel").classList.add("hidden");
+  }
+
+  function showTemporaryPassword(account) {
+    $("temporary-account").textContent = account.username;
+    $("temporary-password").textContent = account.password;
+    $("temporary-password-panel").classList.remove("hidden");
+  }
+
+  function createAccount(event) {
+    event.preventDefault();
+    if (!canManageProducts()) return;
+    clearTemporaryPassword();
+    const name = $("account-name").value.trim();
+    const username = $("account-email").value.trim().toLowerCase();
+    const role = $("account-role").value;
+    const message = $("account-create-message");
+    if (!name || !username || !$("account-email").validity.valid ||
+        !["Gerente", "Funcionário"].includes(role)) {
+      message.textContent = "Preencha o nome, o e-mail e o perfil.";
+      return;
+    }
+    if (demoAccounts.some((account) => account.username === username)) {
+      message.textContent = "Já existe uma conta com esse e-mail.";
+      return;
+    }
+    const account = { name, username, role, password: temporaryPassword(), active: true };
+    if (!saveAccounts([...demoAccounts, account])) return;
+    event.currentTarget.reset();
+    message.textContent = "Conta criada. Entregue a senha temporária ao usuário.";
+    showTemporaryPassword(account);
+    renderAccounts();
+  }
+
+  function manageAccount(event) {
+    const button = event.target.closest("[data-account-action]");
+    if (!button || !canManageProducts()) return;
+    const { accountAction, accountEmail } = button.dataset;
+    const account = demoAccounts.find((item) => item.username === accountEmail);
+    if (!account?.active || account === session) return;
+    clearTemporaryPassword();
+    const reset = accountAction === "reset";
+    if (!confirm(`${reset ? "Redefinir a senha de" : "Inativar a conta de"} ${account.name}?`)) return;
+    const updated = reset ? { ...account, password: temporaryPassword() } : { ...account, active: false };
+    if (!saveAccounts(demoAccounts.map((item) => item === account ? updated : item))) return;
+    if (reset) showTemporaryPassword(updated);
+    renderAccounts();
+    notify(reset ? "Senha redefinida." : "Conta inativada.");
+  }
+
+  function changeOwnPassword(event) {
+    event.preventDefault();
+    if (!session) return;
+    const message = $("account-password-message");
+    const current = $("account-current-password").value;
+    const password = $("account-new-password").value;
+    const confirmation = $("account-confirm-password").value;
+    if (current !== session.password) {
+      message.textContent = "A senha atual está incorreta.";
+      return;
+    }
+    if (!password.trim() || password !== confirmation) {
+      message.textContent = "Preencha e confirme a nova senha.";
+      return;
+    }
+    const accounts = demoAccounts.map((account) => account === session ? { ...account, password } : account);
+    if (!saveAccounts(accounts)) return;
+    event.currentTarget.reset();
+    message.textContent = "Senha atualizada.";
+  }
+
   const LOW_STOCK_LIMIT = 5;
   const status = (p) =>
     p.inactive
@@ -568,6 +711,25 @@
     .forEach((b) =>
       b.addEventListener("click", () => $(b.dataset.close).close()),
     );
+  $("account-search").addEventListener("input", renderAccounts);
+  $("accounts-table").addEventListener("click", manageAccount);
+  $("account-create").addEventListener("submit", createAccount);
+  $("account-password-form").addEventListener("submit", changeOwnPassword);
+  $("account-password-form").addEventListener("reset", () => {
+    $("account-password-message").textContent = "";
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== DEMO_ACCOUNTS_KEY) return;
+    demoAccounts = readAccounts();
+    if (!session) return;
+    const account = demoAccounts.find((item) => item.username === session.username);
+    if (!account?.active || account.password !== session.password) {
+      logout();
+      return;
+    }
+    session = account;
+    if (currentTab === "contas") renderAccounts();
+  });
   $("login-form").addEventListener("submit", login);
   $("logout-btn").addEventListener("click", logout);
   $("password-toggle").addEventListener("click", () => {

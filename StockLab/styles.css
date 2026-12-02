@@ -838,3 +838,46 @@ footer {
   .login-pitch, .login-signoff { display: none; }
   .login-access { padding: 38px 24px 24px; }
 }
+
+.account-banner {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #eeeafe;
+  color: #5038aa;
+  font-size: 0.875rem;
+}
+
+.accounts-layout, .my-account-layout {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.accounts-layout { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+.my-account-layout { grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); }
+.account-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.account-metrics strong { display: block; margin-top: 4px; font-size: 1.25rem; }
+.account-panel { padding: 18px; min-width: 0; }
+.account-panel h2 { margin: 0 0 12px; font-size: 1.12rem; }
+.account-fields { grid-template-columns: 1fr; }
+.account-search { display: grid; gap: 6px; margin-bottom: 12px; font-size: 0.875rem; }
+.account-search input {
+  padding: 9px 12px;
+  border: 1px solid #d9e2f2;
+  border-radius: 7px;
+  font: inherit;
+}
+.account-panel dd { margin: 4px 0 14px; overflow-wrap: anywhere; }
+#temporary-password-panel { margin-top: 16px; overflow-wrap: anywhere; }
+#temporary-password-panel p { margin: 0 0 6px; }
+#temporary-password { font-weight: 700; }
+
+@media (max-width: 950px) {
+  .accounts-layout, .my-account-layout { grid-template-columns: 1fr; }
+}
