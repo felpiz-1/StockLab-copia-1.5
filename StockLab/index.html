@@ -9,7 +9,50 @@
     <script defer src="app.js"></script>
   </head>
   <body>
-    <div class="layout">
+    <main id="login-screen" class="login-screen" aria-labelledby="login-title">
+      <aside class="login-intro">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">S</span>
+          <div><strong>StockLab</strong><small>Gestão simplificada</small></div>
+        </div>
+        <div class="login-pitch">
+          <p class="login-kicker">Menos complexidade. Mais controle.</p>
+          <h2>Seu estoque em dia.<br />Gestão mais simples.</h2>
+          <p>Organize seus produtos e acompanhe cada movimentação em um só lugar.</p>
+        </div>
+        <p class="login-signoff">Do cadastro à reposição, tudo no seu ritmo.</p>
+      </aside>
+      <section class="login-access">
+        <div class="login-panel">
+          <p class="login-kicker">Acesse seu espaço de trabalho</p>
+          <h1 id="login-title">Boas-vindas de volta</h1>
+          <p class="login-description">Entre na sua conta para gerenciar seu estoque.</p>
+          <form id="login-form" novalidate>
+            <div class="login-fields">
+              <label for="login-user">E-mail</label>
+              <input id="login-user" type="email" autocomplete="username" placeholder="voce@empresa.com.br" required autofocus />
+              <label for="login-password">Senha</label>
+              <div class="login-password-field">
+                <input id="login-password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required />
+                <button type="button" id="password-toggle" aria-controls="login-password" aria-pressed="false">Mostrar</button>
+              </div>
+            </div>
+            <label class="login-remember"><input id="login-remember" type="checkbox" /> Manter conectado</label>
+            <p id="login-error" class="login-error" role="alert"></p>
+            <button type="submit" class="button primary login-submit">Entrar</button>
+          </form>
+          <p class="login-contact">Ainda não tem acesso? <button type="button" id="login-contact">Fale com o administrador.</button></p>
+        </div>
+        <footer class="login-footer">
+          <span>StockLab · Demonstração local</span>
+          <details id="login-help">
+            <summary>Precisa de ajuda?</summary>
+            <p>Contas fictícias para testar: <strong>gerente@stocklab.test</strong> e <strong>funcionario@stocklab.test</strong>. Senha temporária: <strong>demo123</strong>.</p>
+          </details>
+        </footer>
+      </section>
+    </main>
+    <div id="stocklab-app" class="layout hidden">
       <aside class="sidebar">
         <div class="brand">
           <span class="brand-icon">S<span class="brand-dot">.</span></span>
@@ -47,14 +90,15 @@
           </div>
           <div class="top-right">
             <span class="pill demo">● Demonstração</span
-            ><span class="avatar">SL</span>
+            ><span id="session-profile"></span>
+            <button type="button" class="button ghost compact" id="logout-btn">Sair</button>
           </div>
         </header>
         <main class="main">
           <section class="hero">
             <div>
-              <div class="eyebrow">SISTEMA DE GESTÃO · VERSÃO 1.4</div>
-              <h1 id="page-title">Visão geral do estoque</h1>
+              <div class="eyebrow">SISTEMA DE GESTÃO · VERSÃO 1.5</div>
+              <h1 id="page-title" tabindex="-1">Visão geral do estoque</h1>
               <p id="page-description">
                 Acompanhe os produtos, o saldo disponível e as últimas
                 movimentações.

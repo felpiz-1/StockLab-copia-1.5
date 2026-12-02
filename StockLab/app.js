@@ -1,4 +1,4 @@
-/* StockLab v1.4 - cenário fictício para continuidade de projeto. */
+/* StockLab v1.5 - cenário fictício para continuidade de projeto. */
 (() => {
   "use strict";
   const KEY = "stocklab.demo.v14";
@@ -128,6 +128,83 @@
       return false;
     }
   };
+  const demoAccounts = [
+    { username: "gerente@stocklab.test", password: "demo123", role: "Gerente", active: true },
+    { username: "funcionario@stocklab.test", password: "demo123", role: "Funcionário", active: true },
+    { username: "inativo@stocklab.test", password: "demo123", role: "Funcionário", active: false },
+  ];
+  const DEMO_SESSION_KEY = "stocklab.demo.login";
+  let session = null;
+
+  function rememberSession(username) {
+    try {
+      if (username) localStorage.setItem(DEMO_SESSION_KEY, username);
+      else localStorage.removeItem(DEMO_SESSION_KEY);
+    } catch {
+      // O login ainda funciona em memória quando o armazenamento está indisponível.
+    }
+  }
+
+  function showPassword(visible) {
+    $("login-password").type = visible ? "text" : "password";
+    $("password-toggle").textContent = visible ? "Ocultar" : "Mostrar";
+    $("password-toggle").setAttribute("aria-pressed", String(visible));
+  }
+
+  const canManageProducts = () => session?.role === "Gerente";
+
+  function login(event) {
+    event.preventDefault();
+    const username = $("login-user").value.trim().toLowerCase();
+    const password = $("login-password").value;
+    const error = $("login-error");
+    if (!username || !password.trim()) {
+      error.textContent = "Informe o e-mail e a senha.";
+      $(username ? "login-password" : "login-user").focus();
+      return;
+    }
+    if ($("login-user").validity.typeMismatch) {
+      error.textContent = "Informe um e-mail válido.";
+      $("login-user").focus();
+      return;
+    }
+    const account = demoAccounts.find((item) => item.username === username);
+    if (!account || account.password !== password) {
+      error.textContent = "E-mail ou senha inválidos.";
+      $("login-password").focus();
+      return;
+    }
+    if (!account.active) {
+      error.textContent = "Esta conta está inativa.";
+      $("login-user").focus();
+      return;
+    }
+    rememberSession($("login-remember").checked ? account.username : null);
+    error.textContent = "";
+    enterStockLab(account);
+  }
+
+  function enterStockLab(account) {
+    session = account;
+    showPassword(false);
+    $("login-form").reset();
+    $("login-screen").classList.add("hidden");
+    $("stocklab-app").classList.remove("hidden");
+    $("session-profile").textContent = account.role;
+    $("reset-btn").classList.toggle("hidden", !canManageProducts());
+    tab("inicio");
+    $("page-title").focus();
+  }
+
+  function logout() {
+    session = null;
+    rememberSession(null);
+    $("session-profile").textContent = "";
+    $("stocklab-app").classList.add("hidden");
+    $("login-screen").classList.remove("hidden");
+    $("login-user").focus();
+  }
+
   let currentTab = "inicio";
   let notificationTimer;
   function notify(message) {
@@ -255,7 +332,8 @@
       ? products
           .map((p) => {
             const [s, c] = status(p);
-            const actions = p.inactive
+            let actions = "—";
+            if (canManageProducts()) actions = p.inactive
               ? `<div class="table-actions"><button type="button" data-toggle-active="${p.id}">Reativar</button></div>`
               : `<div class="table-actions"><button type="button" data-edit="${p.id}">Editar</button><button type="button" class="danger" data-toggle-active="${p.id}">Inativar</button></div>`;
             return `<tr><td><strong>${escape(p.name)}</strong><small>${escape(p.sku)}</small></td><td>${escape(p.category)}</td><td>${money(p.price)}</td><td>${number(p.stock)}</td><td><span class="state-badge ${c}">${s}</span></td><td>${actions}</td></tr>`;
@@ -318,6 +396,7 @@
   }
 
   function openProduct(id) {
+    if (!session || (id && !canManageProducts())) return;
     const p = data.products.find((x) => x.id === id);
     if (id && (!p || p.inactive)) return;
     $("product-form").reset();
@@ -335,6 +414,7 @@
   function saveProduct(event) {
     event.preventDefault();
     const id = Number($("product-id").value);
+    if (!session || (id && !canManageProducts())) return;
     const name = $("input-name").value.trim(),
       sku = $("input-sku").value.trim(),
       category = $("input-category").value,
@@ -380,6 +460,7 @@
     notify("Produto cadastrado.");
   }
   function toggleProductActive(id) {
+    if (!canManageProducts()) return;
     const product = data.products.find((p) => p.id === id);
     if (!product) return;
     const inactive = !product.inactive;
@@ -487,6 +568,15 @@
     .forEach((b) =>
       b.addEventListener("click", () => $(b.dataset.close).close()),
     );
+  $("login-form").addEventListener("submit", login);
+  $("logout-btn").addEventListener("click", logout);
+  $("password-toggle").addEventListener("click", () => {
+    showPassword($("login-password").type === "password");
+  });
+  $("login-contact").addEventListener("click", () => {
+    $("login-help").open = true;
+    $("login-help").querySelector("summary").focus();
+  });
   $("add-btn").addEventListener("click", () => openProduct());
   $("product-form").addEventListener("submit", saveProduct);
   $("product-table").addEventListener("click", (e) => {
@@ -503,6 +593,7 @@
   $("movement-form").addEventListener("submit", saveMovement);
   $("export-btn").addEventListener("click", exportCsv);
   $("reset-btn").addEventListener("click", () => {
+    if (!canManageProducts()) return;
     if (
       confirm(
         "Restaurar os dados iniciais da demonstração? As alterações feitas neste navegador serão perdidas.",
@@ -518,5 +609,14 @@
       notify("Dados da demonstração restaurados.");
     }
   });
-  render();
+  let rememberedUsername;
+  try {
+    rememberedUsername = localStorage.getItem(DEMO_SESSION_KEY);
+  } catch {
+    rememberedUsername = null;
+  }
+  const rememberedAccount = demoAccounts.find((account) =>
+    account.active && account.username === rememberedUsername,
+  );
+  if (rememberedAccount) enterStockLab(rememberedAccount);
 })();
